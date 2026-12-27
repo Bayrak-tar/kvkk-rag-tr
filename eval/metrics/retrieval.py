@@ -14,7 +14,9 @@ def _article_keys(hits: list[VectorHit]) -> list[str]:
     for hit in hits:
         source_id = str(hit.metadata.get("source_id", ""))
         article_value = hit.metadata.get("article_no", "")
-        articles = article_value if isinstance(article_value, list) else str(article_value).split(",")
+        articles = (
+            article_value if isinstance(article_value, list) else str(article_value).split(",")
+        )
         for article in articles:
             if source_id and str(article).strip():
                 key = f"{source_id}:{str(article).strip()}"

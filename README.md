@@ -11,7 +11,7 @@ Türkçe KVKK ve ilişkili mevzuat metinlerinde kaynak gösteren soru-cevap içi
 - Embedding seçenekleri `intfloat/multilingual-e5-base` ve `BAAI/bge-m3`; retrieval seçenekleri vektör, BM25 ve RRF hibrittir. CrossEncoder reranking isteğe bağlıdır.
 - Varsayılan RAG ayarı vektör ve BM25 sıralamalarını RRF ile birleştirir. Yanıt üretildikten sonra kullanılan atıf etiketleri süzülür ve etkin ayarda aynı LLM, iddiaları gösterilen mevzuat parçalarına göre ikinci kez denetler.
 - [82 soruluk değerlendirme seti](eval/questions/kvkk_seed.jsonl) henüz `draft`; hiçbir gold etiket uzman doğrulamasından geçmedi.
-- Retrieval pilotu aynı 82 taslak soruda çalıştırıldı; sonuçlar yalnızca keşif amaçlıdır.
+- Retrieval pilotu 82 taslak soruda çalıştırıldı; soru metinleri sonradan düzeltildiği için sonuçlar yeniden üretilmelidir (bkz. [Deney sonuç tablosu](#deney-sonuç-tablosu)).
 
 Gecikme ve yeniden indeksleme ayarları config dosyalarında bulunur. `/ask` yanıtı `latency_ms` alanında API süresini bildirir.
 
@@ -109,14 +109,29 @@ Compose API'yi `http://localhost:8001`, Gradio'yu `http://localhost:7861` adresi
 
 Pilot configler `draft` setini açıkça seçerek keşifsel koşu yapar. Standart eval configleri varsayılan olarak yalnız `validated` soruları alır; uzman incelemesi tamamlanmadan bu configlerde sonuç üretilmez.
 
+Altı pilot deneyi (BM25, e5 vektör, e5 hibrit, e5 hibrit + reranker, bge-m3 vektör, bge-m3 hibrit), karşılaştırmayı ve analizi tek komutla çalıştırmak için:
+
+```powershell
+python -m pip install -e ".[retrieval,web,dev]"
+python -m src.ingestion.cli
+python -m eval.pilot
+```
+
+Bu komut iki embedding modelinin indeksini de üretir. İlk çalıştırmada `BAAI/bge-m3` ve `BAAI/bge-reranker-v2-m3` ağırlıkları indirilir; CPU'da uzun sürebilir. İndeksler hazırsa `--skip-index`, adımları yalnızca görmek için `--dry-run` kullanın. Tek deney çalıştırmak için:
+
 ```powershell
 python -m eval.run --config configs/eval-pilot-hybrid.json
 python -m eval.compare --results-dir results/preliminary --output-dir results/preliminary/comparison
+python -m eval.analyze
 ```
+
+`eval.analyze`, hibrit e5 baseline'ına göre soru bazında eşleştirilmiş bootstrap farkını ve %95 aralığını, kategori kırılımını ve hiçbir deneyin bulamadığı soruları `results/preliminary/analysis.md` dosyasına yazar. Korpus veya soru seti farklı olan deneyleri karşılaştırmayı reddeder.
 
 Runner soru bazında ve makro ortalama olarak Recall@k, MRR@k ve nDCG@k üretir. `run_generation` açıldığında atıf kapsama heuristic'i ve kaynak destek denetimi durumu da kaydedilir. Atıf kapsama, bir iddiada geçerli etiket bulunup bulunmadığını ölçer; metnin anlam desteğini ölçen sonuç `verification_status` alanıdır ve aynı LLM'in ikinci geçişine dayanır. JSON metadata'sında soru seti, corpus ve config hash'leri bulunur; çıktıların hepsi `results/` altında üretilir. Karşılaştırma script'i mevcut deney JSON'larından CSV, Markdown ve SVG üretir; ölçüm uydurmaz.
 
 ### Deney sonuç tablosu
+
+> **Bu tablo güncel değil.** Ölçüm sırasında 82 sorunun 42'sinde (KVKK-041 – KVKK-082) Türkçe karakterler kodlama hatası nedeniyle `?` olmuştu. Soru metinleri düzeltildi; değerler `python -m eval.pilot` ile yeniden üretilmelidir.
 
 Aşağıdaki **pilot** retrieval ölçümleri gerçek `eval.run` çalıştırmalarından üretildi. Aynı 82 soruluk set kullanıldı; tümü `draft` olduğundan sonuçlar kalite iddiası değil, etiketleri doğrulanmamış keşifsel baseline'dır. Yalnızca retrieval ölçüldü; cevap kalitesi ve reranker henüz ölçülmedi.
 

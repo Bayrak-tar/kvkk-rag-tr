@@ -26,14 +26,28 @@ def _metric_names(results: list[dict[str, Any]]) -> list[str]:
     common = set.intersection(
         *(set(item["aggregate_metrics"]) for item in results)
     ) if results else set()
-    preferred = [name for name in ("recall@5", "mrr@5", "ndcg@5", "citation_coverage") if name in common]
+    candidates = ("recall@5", "mrr@5", "ndcg@5", "citation_coverage")
+    preferred = [name for name in candidates if name in common]
     if preferred:
         return preferred
     return sorted(common)
 
 
+def _reranker_name(metadata: dict[str, Any]) -> str | None:
+    """Deneyde reranker gerçekten açıksa model adını döndürür."""
+    reranker = metadata.get("reranker") or {}
+    return str(reranker.get("model_name", "açık")) if reranker.get("enabled") else None
+
+
 def _write_csv(results: list[dict[str, Any]], path: Path, metrics: list[str]) -> None:
-    columns = ["experiment_id", "strategy", "embedding_model", "chunking_strategy", *metrics]
+    columns = [
+        "experiment_id",
+        "strategy",
+        "embedding_model",
+        "reranker",
+        "chunking_strategy",
+        *metrics,
+    ]
     with path.open("w", encoding="utf-8-sig", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=columns)
         writer.writeheader()
@@ -44,6 +58,7 @@ def _write_csv(results: list[dict[str, Any]], path: Path, metrics: list[str]) ->
                     "experiment_id": metadata.get("experiment_id", Path(item["_path"]).stem),
                     "strategy": metadata.get("retrieval_strategy", "unknown"),
                     "embedding_model": metadata.get("embedding_model") or "none",
+                    "reranker": _reranker_name(metadata) or "none",
                     "chunking_strategy": metadata.get("chunking_strategy") or "unknown",
                     **{metric: item["aggregate_metrics"].get(metric, "") for metric in metrics},
                 }
@@ -51,7 +66,7 @@ def _write_csv(results: list[dict[str, Any]], path: Path, metrics: list[str]) ->
 
 
 def _write_markdown(results: list[dict[str, Any]], path: Path, metrics: list[str]) -> None:
-    headers = ["Deney", "Arama", "Embedding", "Chunking", "Soru sayısı", *metrics]
+    headers = ["Deney", "Arama", "Embedding", "Reranker", "Chunking", "Soru sayısı", *metrics]
     lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
     for item in results:
         metadata = item["metadata"]
@@ -59,6 +74,7 @@ def _write_markdown(results: list[dict[str, Any]], path: Path, metrics: list[str
             str(metadata.get("experiment_id", Path(item["_path"]).stem)),
             str(metadata.get("retrieval_strategy", "unknown")),
             str(metadata.get("embedding_model") or "—"),
+            _reranker_name(metadata) or "—",
             str(metadata.get("chunking_strategy") or "unknown"),
             str(metadata.get("question_count", "?")),
             *[
@@ -78,7 +94,8 @@ def _write_svg(results: list[dict[str, Any]], path: Path, metrics: list[str]) ->
     plot_width = width - left - right
     row_height = (height - top - 35) / max(1, len(results))
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
         '<style>text{font-family:Arial,sans-serif;fill:#172033}.label{font-size:13px}.title{font-size:18px;font-weight:bold}</style>',
         '<text x="24" y="28" class="title">Retrieval deneyleri — metrikler 0–1</text>',
@@ -86,8 +103,9 @@ def _write_svg(results: list[dict[str, Any]], path: Path, metrics: list[str]) ->
     colors = ["#276EF1", "#11A683", "#F2A900", "#A855F7"]
     for metric_index, metric in enumerate(metrics):
         x = left + metric_index * 160
+        color = colors[metric_index % len(colors)]
         parts.append(
-            f'<rect x="{x}" y="36" width="12" height="12" fill="{colors[metric_index % len(colors)]}"/>'
+            f'<rect x="{x}" y="36" width="12" height="12" fill="{color}"/>'
         )
         parts.append(f'<text x="{x + 18}" y="47" class="label">{html.escape(metric)}</text>')
     for row_index, item in enumerate(results):
@@ -103,10 +121,12 @@ def _write_svg(results: list[dict[str, Any]], path: Path, metrics: list[str]) ->
             bar_width = max(0.0, min(1.0, float(value))) * plot_width
             color = colors[metric_index % len(colors)]
             parts.append(
-                f'<rect x="{left}" y="{bar_y:.1f}" width="{bar_width:.2f}" height="10" rx="3" fill="{color}"/>'
+                f'<rect x="{left}" y="{bar_y:.1f}" width="{bar_width:.2f}" '
+                f'height="10" rx="3" fill="{color}"/>'
             )
             parts.append(
-                f'<text x="{left + bar_width + 6:.1f}" y="{bar_y + 9:.1f}" class="label">{float(value):.3f}</text>'
+                f'<text x="{left + bar_width + 6:.1f}" y="{bar_y + 9:.1f}" '
+                f'class="label">{float(value):.3f}</text>'
             )
     parts.append("</svg>")
     path.write_text("\n".join(parts), encoding="utf-8")

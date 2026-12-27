@@ -41,7 +41,9 @@ def _parse_question(item: dict[str, Any], *, line_number: int) -> EvaluationQues
     if not isinstance(gold_ids, list) or not gold_ids or not all(
         isinstance(value, str) and ":" in value for value in gold_ids
     ):
-        raise ValueError(f"Satır {line_number}: gold_article_ids en az bir 'source:article' olmalı.")
+        raise ValueError(
+            f"Satır {line_number}: gold_article_ids en az bir 'source:article' olmalı."
+        )
     if not isinstance(source_urls, list) or not source_urls or not all(
         isinstance(value, str) and value.startswith(("https://", "http://"))
         for value in source_urls

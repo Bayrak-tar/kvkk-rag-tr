@@ -11,7 +11,7 @@ Türkçe KVKK ve ilişkili mevzuat metinlerinde kaynak gösteren soru-cevap içi
 - Embedding seçenekleri `intfloat/multilingual-e5-base` ve `BAAI/bge-m3`; retrieval seçenekleri vektör, BM25 ve RRF hibrittir. CrossEncoder reranking isteğe bağlıdır.
 - Varsayılan RAG ayarı vektör ve BM25 sıralamalarını RRF ile birleştirir. Yanıt üretildikten sonra kullanılan atıf etiketleri süzülür ve etkin ayarda aynı LLM, iddiaları gösterilen mevzuat parçalarına göre ikinci kez denetler.
 - [82 soruluk değerlendirme seti](eval/questions/kvkk_seed.jsonl) henüz `draft`; hiçbir gold etiket uzman doğrulamasından geçmedi.
-- Retrieval pilotu 82 taslak soruda çalıştırıldı; soru metinleri sonradan düzeltildiği için sonuçlar yeniden üretilmelidir (bkz. [Deney sonuç tablosu](#deney-sonuç-tablosu)).
+- Beş retrieval yöntemi 82 taslak soruda karşılaştırıldı; en yüksek Recall@5 değeri 0.8577 ile hibrit aramada ölçüldü (bkz. [Deney sonuç tablosu](#deney-sonuç-tablosu)).
 
 Gecikme ve yeniden indeksleme ayarları config dosyalarında bulunur. `/ask` yanıtı `latency_ms` alanında API süresini bildirir.
 
@@ -133,19 +133,29 @@ Runner soru bazında ve makro ortalama olarak Recall@k, MRR@k ve nDCG@k üretir.
 
 ### Deney sonuç tablosu
 
-> **Bu tablo güncel değil.** Ölçüm sırasında 82 sorunun 42'sinde (KVKK-041 – KVKK-082) Türkçe karakterler kodlama hatası nedeniyle `?` olmuştu. Soru metinleri düzeltildi; değerler `python -m eval.pilot` ile yeniden üretilmelidir.
+Aşağıdaki **pilot** retrieval ölçümleri gerçek `eval.run` çalıştırmalarından üretildi (27 Aralık 2026). Beş deneyde de aynı korpus ve aynı 82 soru kullanıldı. Soruların tümü `draft` olduğundan sonuçlar kalite iddiası değil, etiketleri doğrulanmamış keşifsel baseline'dır. Yalnızca retrieval ölçüldü; cevap kalitesi ve reranker henüz ölçülmedi.
 
-Aşağıdaki **pilot** retrieval ölçümleri gerçek `eval.run` çalıştırmalarından üretildi. Aynı 82 soruluk set kullanıldı; tümü `draft` olduğundan sonuçlar kalite iddiası değil, etiketleri doğrulanmamış keşifsel baseline'dır. Yalnızca retrieval ölçüldü; cevap kalitesi ve reranker henüz ölçülmedi.
+| Yöntem | Embedding | Recall@5 | MRR@5 | nDCG@5 | Recall@5 farkı, %95 aralık |
+| --- | --- | ---: | ---: | ---: | --- |
+| BM25 | — | 0.7683 | 0.5354 | 0.5923 | -0.0894 [-0.1707, -0.0122] |
+| Vektör | multilingual-e5-base | 0.6870 | 0.5222 | 0.5594 | -0.1707 [-0.2561, -0.0976] |
+| Vektör | bge-m3 | 0.8455 | 0.5797 | 0.6448 | -0.0122 [-0.0854, +0.0610] |
+| **Hibrit RRF (varsayılan)** | multilingual-e5-base | **0.8577** | 0.6124 | 0.6714 | baseline |
+| Hibrit RRF | bge-m3 | **0.8577** | 0.6207 | 0.6783 | 0.0000 [-0.0732, +0.0732] |
 
-| Pilot deney | Retrieval | Soru | Recall@5 | MRR@5 | nDCG@5 |
-| --- | --- | ---: | ---: | ---: | ---: |
-| BM25 | BM25 | 82 draft | 0.6463 | 0.4293 | 0.4827 |
-| Hibrit RRF | RRF hibrit | 82 draft | 0.7602 | 0.5417 | 0.5941 |
-| Vektör | multilingual-e5-base | 82 draft | 0.6748 | 0.4911 | 0.5328 |
+Fark sütunu, varsayılan hibrit e5 ayarına göre soru bazında eşleştirilmiş bootstrap sonucudur (10.000 örneklem). Aralık 0'ı içeriyorsa fark bu sette kesin değildir.
+
+- **Hibrit arama katkı sağladı:** e5 hibrit, hem BM25'ten hem de tek başına e5 vektör aramadan daha yüksek Recall@5 verdi; iki fark da 0'ı içermiyor.
+- **Hibritte embedding değişimi fark yaratmadı:** `bge-m3` ve e5 hibrit aynı Recall@5 değerini aldı. Bu nedenle varsayılan ayarda daha küçük olan e5 korunuyor.
+- **Dört soruyu hiçbir yöntem bulamadı:** İkisinin beklenen kaynağı, bütün tanımları içeren 6698 sayılı Kanun'un 3. maddesidir. Tanımların ayrı parçalara bölünmesi sonraki deneydir.
+
+Kategori kırılımı ve bulunamayan sorular [analiz raporundadır](results/preliminary/analysis.md).
+
+**Düzeltme notu:** Önceki pilotta 82 sorunun 42'sinde Türkçe karakterler kodlama hatası nedeniyle `?` olmuştu. Sorular onarıldı, mevzuat yeniden indirildi ve bütün deneyler baştan çalıştırıldı; önceki değerler geçersizdir. Bir birim testi aynı bozulmanın tekrarını denetler.
 
 Makine tarafında üretilen sonuçlar `results/preliminary/`, karşılaştırma Markdown/CSV/SVG'si ise `results/preliminary/comparison/` altındadır. JSON metadata'sı korpus, config ve soru dosyasının SHA-256 özetlerini ve `preliminary_unreviewed` geçerlilik etiketini içerir. Uzman onaylı gold etiketleri oluşturulunca aynı deneyler `validated` setle yeniden çalıştırılmalıdır.
 
-Embedding modelini karşılaştırmak için aynı retrieval ayarıyla `configs/rag-bge-m3.json` kullanan eval config'i oluşturun. Chunking stratejisi `configs/chunking.json` içinde belirlenir; her değişiklikten sonra vektör ve BM25 indekslerini yeniden üretin. Konfigürasyonlar arası adil karşılaştırma için aynı doğrulanmış soru setini, gold maddeleri ve `k` değerlerini kullanın.
+Chunking stratejisi `configs/chunking.json` içinde belirlenir; her değişiklikten sonra vektör ve BM25 indekslerini yeniden üretin. Konfigürasyonlar arası adil karşılaştırma için aynı doğrulanmış soru setini, gold maddeleri ve `k` değerlerini kullanın.
 
 ### Demo görüntüsü
 
@@ -160,7 +170,7 @@ Türkçe sondan eklemeli bir dildir: tek bir kök, hâl ve iyelik ekleriyle çok
 
 - Kaynak manifesti 4 resmî mevzuat metni ve 7 KVKK Kurumu konu sayfası içerir; yerel korpus ve indeks bunlar yeniden indirildiğinde oluşur.
 - Soru setindeki 82 örneğin hepsi `draft`; hukuki uzman incelemesi ve gold madde doğrulaması gerekir.
-- multilingual-e5-base, BM25 ve hibrit retrieval için 82 taslak soruda keşifsel pilot alındı; reranker ve LLM cevap metriği henüz alınmadı.
+- BM25, multilingual-e5-base, bge-m3 ve hibrit retrieval için 82 taslak soruda keşifsel pilot alındı; reranker ve LLM cevap metriği henüz alınmadı.
 - Kaynak destek denetimi üreticiyle aynı LLM'i kullanır; bağımsız bir doğrulama değildir ve yanlış kabul/ret kararı verebilir. Otomatik kontrolden geçmesi doğruluk garantisi oluşturmaz; resmi mevzuat metni ve insan incelemesi gerekir.
 - Zemberek veya başka morfolojik analiz eklenmedi; mevcut lexical baseline yalnız Unicode tokenizasyonu ve Türkçe `I/İ` normalizasyonu kullanır.
 - Sonraki çalışmalar: soru setini uzmanla doğrulama, karar/rehber kaynaklarını lisans ve erişim koşullarını kontrol ederek ekleme, tüm chunking/embedding kombinasyonlarını deney config'leriyle çalıştırma, morfolojik ön işlemeyi ölçme ve hata analizinden sonra retrieval/prompt iyileştirme.

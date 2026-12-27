@@ -6,12 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "kvkk-rag-tr"
 version = "0.1.0"
 description = "Türk mevzuatı için kaynak atıflı RAG araştırma projesi"
-requires-python = ">=3.11"
-dependencies = []
+requires-python = ">=3.11,<3.15"
+dependencies = ["truststore>=0.10"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5", "httpx>=0.27"]
-retrieval = ["sentence-transformers", "chromadb"]
+retrieval = ["sentence-transformers", "chromadb>=1.0"]
 web = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "gradio>=4.0"]
 
 [tool.setuptools]

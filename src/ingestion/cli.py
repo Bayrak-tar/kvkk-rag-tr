@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import ssl
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+import truststore
 
 from src.ingestion.cleaning import decode_html, html_to_text
 from src.ingestion.models import LegalUnit
@@ -28,9 +31,14 @@ def load_sources(path: Path) -> list[dict[str, str]]:
 
 
 def download_source(url: str, *, timeout: float = 30.0) -> bytes:
-    """Resmî kaynağı belirli kullanıcı aracısı ve zaman aşımıyla indirir."""
+    """Resmî kaynağı işletim sisteminin sertifika doğrulamasıyla indirir.
+
+    Bazı sunucular ara sertifikayı göndermez; Windows ve macOS doğrulayıcısı eksik ara
+    sertifikayı tamamlayabilir. Doğrulama hiçbir durumda kapatılmaz.
+    """
     request = Request(url, headers={"User-Agent": USER_AGENT})
-    with urlopen(request, timeout=timeout) as response:
+    context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    with urlopen(request, timeout=timeout, context=context) as response:
         if response.status != 200:
             raise URLError(f"HTTP durum kodu: {response.status}")
         return response.read()

@@ -59,9 +59,11 @@ Varsayılan akış hibrit aramadır. Yanıtta kullanılan etiketler kaynak liste
 
 ## Kurulum ve yerel çalıştırma
 
-Python 3.11 veya üstü gerekir. Aşağıdaki beş PowerShell komutu temel kurulum ve indekslemeyi yapar:
+Python 3.11–3.14 gerekir; ChromaDB'nin kullandığı `onnxruntime` için henüz Python 3.15 paketi yoktur. Aşağıdaki PowerShell komutları sanal ortamı, temel kurulumu ve indekslemeyi yapar:
 
 ```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[retrieval,web,dev]"
 Copy-Item .env.example .env
 python -m src.ingestion.cli
